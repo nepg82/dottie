@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Pocket Notebook</title>
+<title>Dottie</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1d2a5c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Notebook">
+<meta name="apple-mobile-web-app-title" content="Dottie">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{--bg:#e4e6ea;--bar:#f7f8fa;--fg:#1d2230;--mut:#66708a;--acc:#2447c8;--accbg:#dfe6fb;--line:#c9cdd6;
@@ -93,7 +93,7 @@ function page(){return S.pages[S.cur]}
 function touch(pg){(pg||page()).m=Date.now();save()}
 
 /* ---------- storage (IndexedDB, offline first) ---------- */
-function idb(){return new Promise(function(res,rej){var r=indexedDB.open('pocket-notebook',1);r.onupgradeneeded=function(){r.result.createObjectStore('kv')};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
+function idb(){return new Promise(function(res,rej){var r=indexedDB.open('dottie',1);r.onupgradeneeded=function(){r.result.createObjectStore('kv')};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
 function load(){return idb().then(function(db){return new Promise(function(res){var q=db.transaction('kv').objectStore('kv').get('nb');q.onsuccess=function(){res(q.result)};q.onerror=function(){res(null)}})}).catch(function(){return null})}
 function saveNow(){try{idb().then(function(db){db.transaction('kv','readwrite').objectStore('kv').put({pages:S.pages,cur:S.cur,color:S.color,size:S.size},'nb')}).catch(function(){})}catch(e){}}
 function save(){clearTimeout(saveT);saveT=setTimeout(saveNow,400)}

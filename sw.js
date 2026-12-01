@@ -1,6 +1,6 @@
 // Bump VERSION whenever index.html changes so installed copies refresh.
-const VERSION = 'notebook-v1';
-const SHELL = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
+const VERSION = 'dottie-v1';
+const SHELL = ['./', 'index.html', 'manifest.json', 'app-icons/app-icon-192.png', 'app-icons/app-icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
