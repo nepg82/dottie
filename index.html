@@ -45,6 +45,8 @@ body[data-mode="text"] .n{pointer-events:auto}
 .n .t{position:static;max-width:100%}
 .h{display:none;position:absolute;left:-32px;top:-2px;width:30px;height:30px;align-items:center;justify-content:center;border-radius:8px;background:var(--accbg);color:var(--acc);touch-action:none;cursor:grab;font-size:16px;line-height:1}
 body[data-mode="text"] .h{display:flex}
+.xdel{display:none;position:absolute;left:-32px;top:30px;width:30px;height:30px;min-width:30px;min-height:30px;padding:0;border:1px solid #9299a5;border-radius:50%;background:#c62828;color:#bfc3cc;font-size:22px;line-height:1;align-items:center;justify-content:center;transform:scale(calc(1/var(--z,1)));transform-origin:100% 0;padding-bottom:4px;}
+body[data-mode="text"] .xdel{display:flex}
 .h{transform:scale(calc(1/var(--z,1)));transform-origin:100% 0}
 #zoom{position:absolute;right:8px;bottom:8px;z-index:5;display:flex;flex-direction:column;background:var(--bar);border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 8px rgba(10,16,40,.22);overflow:hidden}
 #zoom button{width:60px;border-radius:0;font-variant-numeric:tabular-nums}
@@ -261,6 +263,23 @@ function renderTexts(){
     var n=document.createElement('div');n.className='n';n.style.left=t.x*W+'px';n.style.top=t.y*W+'px';
     var h=document.createElement('div');h.className='h';h.textContent='\u2725';h.setAttribute('aria-label','Move note');
     dragNote(h,n,t,pg);n.appendChild(h);
+    
+    var x=document.createElement('button');
+	x.className='xdel';
+	x.type='button';
+	x.textContent='\u00d7';
+	x.setAttribute('aria-label','Delete note');
+	x.title='Delete note';
+	x.addEventListener('pointerdown',function(e){e.stopPropagation()});
+	x.addEventListener('click',function(e){
+	  e.preventDefault();
+	  e.stopPropagation();
+	  pg.texts=pg.texts.filter(function(v){return v!==t});
+	  renderTexts();
+	  touch(pg);
+	});
+	n.appendChild(x);
+    
     var d=document.createElement('div');d.className='t';d.contentEditable='true';d.textContent=t.t;
     
     d.addEventListener('input',function(){t.t=d.innerText;touch(pg)});
