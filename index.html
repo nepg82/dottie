@@ -39,7 +39,7 @@ body[data-mode="text"] canvas{pointer-events:none}
 .t{position:absolute;min-width:48px;min-height:1.4em;max-width:80%;padding:2px 4px;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1d2230;white-space:pre-wrap;word-break:break-word;outline:none;border-radius:3px;-webkit-user-select:text;user-select:text}
 body[data-mode="text"] .t{outline:1px dashed #9aa5c4}
 body[data-mode="text"] .t:focus{outline:2px solid var(--acc)}
-.n{position:absolute;max-width:80%}
+.n{position:absolute;width:max-content;max-width:80%}
 #twrap{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;pointer-events:none}
 body[data-mode="text"] .n{pointer-events:auto}
 .n .t{position:static;max-width:100%}
@@ -65,6 +65,14 @@ body[data-mode="text"] .h{display:flex}
 #settings section{display:flex;flex-direction:column;gap:8px}
 #settings h2{margin:0;font-size:13px;font-weight:600;color:var(--mut)}
 #settings section button{justify-content:flex-start;border-color:var(--line);background:var(--bar);align-self:flex-start}
+#settings section button[aria-pressed="true"]{background:var(--accbg);color:var(--acc);border-color:var(--acc)}
+#settings .row{display:flex;align-items:center;gap:12px}
+#settings .lbl{width:56px;flex:none;color:var(--mut);font-size:13px}
+#settings input{font:inherit;color:var(--fg);background:var(--bar);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;width:100%;max-width:46ch;box-sizing:border-box;-webkit-user-select:text;user-select:text}
+#settings .status{min-height:1.3em}
+#settings .bad{color:#c62828}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) #settings .bad{color:#ff8a80}}
+:root[data-theme="dark"] #settings .bad{color:#ff8a80}
 #settings p{margin:0;color:var(--mut);font-size:13px;line-height:1.4;max-width:46ch}
 .danger{color:#c62828}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .danger{color:#ff8a80}}
@@ -113,6 +121,17 @@ body[data-mode="text"] .h{display:flex}
       </div>
       <p>Stylus only ignores finger touches on the page, so a resting palm can't leave marks. Menus and buttons still work with a finger. Most phones can't tell a stylus from a finger, so leave this on Finger and stylus unless your device has an active pen.</p>
     </section>
+    <section><h2>Export this page</h2>
+      <div class="row"><span class="lbl">Area</span><div class="seg" role="group" aria-label="Export area"><button id="xView" aria-pressed="true">Current view</button><button id="xPage" aria-pressed="false">Whole page</button></div></div>
+      <div class="row"><span class="lbl">Format</span><div class="seg" role="group" aria-label="Export format"><button id="xPdf" aria-pressed="true">PDF</button><button id="xPng" aria-pressed="false">PNG</button></div></div>
+      <div class="seg"><button id="xLocal">Save to device</button><button id="xShare" hidden>Share&hellip;</button><button id="xDrive">Save to Google Drive</button></div>
+      <p id="xStatus" class="status" role="status"></p>
+    </section>
+    <section><h2>Google Drive</h2>
+      <div class="seg"><button id="gBackup">Back up to Google Drive</button><button id="gRestore">Restore from Google Drive</button><button id="gConn" hidden>Disconnect</button></div>
+      <p id="gLast"></p>
+      <p id="gStatus" class="status" role="status"></p>
+    </section>
     <section id="installSec" hidden><h2>App</h2><button id="install">Install Dottie</button></section>
     <section><h2>Debug</h2>
       <button id="nuke" class="danger">Reset app and reload</button>
@@ -125,6 +144,7 @@ body[data-mode="text"] .h{display:flex}
 var $=function(s){return document.querySelector(s)};
 var COLORS=['#1d2230','#c62828','#1f4fd1','#1b7f4b'];
 var WIDTHS=[0.003,0.0055,0.011];
+var GOOGLE_CLIENT_ID='481787816555-jhjg81gjtkhc66vgon93fetogbvbmcj3.apps.googleusercontent.com';
 var S={pages:[],cur:0,color:0,size:1,mode:'pen',finger:true};
 var base='pen';
 var undo=[],penSeen=false,W=1,H=1,dpr=1,saveT=0;
@@ -431,9 +451,9 @@ $('#del').onclick=function(){
 var sset=$('#settings');
 function openSettings(){
   if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
-  sset.hidden=false;$('#closeSettings').focus();
+  sset.hidden=false;syncDrive();syncX();if(gcid())loadGis();$('#closeSettings').focus();
 }
-function closeSettings(){sset.hidden=true;resetNuke();$('#settingsBtn').focus()}
+function closeSettings(){sset.hidden=true;resetNuke();clearRestore();$('#settingsBtn').focus()}
 $('#settingsBtn').onclick=openSettings;$('#closeSettings').onclick=closeSettings;
 var nukeT=0;
 function resetNuke(){clearTimeout(nukeT);nukeT=0;$('#nuke').textContent='Reset app and reload'}
@@ -463,6 +483,264 @@ window.addEventListener('keydown',function(e){
 });
 if(window.ResizeObserver)new ResizeObserver(resize).observe(paper);else window.addEventListener('resize',resize);
 
+/* ---------- export (PNG / PDF) ---------- */
+var NOTE_FONT='16px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',mctx=document.createElement('canvas').getContext('2d');
+var X={scope:'view',fmt:'pdf'},busy=false;
+function wrapLines(c,text,maxw){
+  var out=[],fit=function(t){return c.measureText(t.replace(/\s+$/,'')).width<=maxw};
+  String(text).split('\n').forEach(function(line){
+    var words=line.match(/\S+\s*|\s+/g)||[''],cur='';
+    words.forEach(function(w){
+      if(cur&&!fit(cur+w)){out.push(cur);cur=w}else cur+=w;
+      while(cur.length>1&&!fit(cur)){
+        var i=cur.length-1;while(i>1&&!fit(cur.slice(0,i)))i--;
+        out.push(cur.slice(0,i));cur=cur.slice(i);
+      }
+    });
+    out.push(cur);
+  });
+  return out;
+}
+function contentBounds(pg){
+  var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  pg.strokes.forEach(function(st){var hw=st.w*W;st.p.forEach(function(p){var x=p[0]*W,y=p[1]*W;if(x-hw<x0)x0=x-hw;if(x+hw>x1)x1=x+hw;if(y-hw<y0)y0=y-hw;if(y+hw>y1)y1=y+hw})});
+  mctx.font=NOTE_FONT;
+  pg.texts.forEach(function(t){
+    if(!String(t.t).trim())return;
+    var ls=wrapLines(mctx,t.t,.8*W),w=0,x=t.x*W,y=t.y*W;
+    ls.forEach(function(l){w=Math.max(w,mctx.measureText(l.replace(/\s+$/,'')).width)});
+    if(x<x0)x0=x;if(x+w+8>x1)x1=x+w+8;if(y<y0)y0=y;if(y+ls.length*22.4+4>y1)y1=y+ls.length*22.4+4;
+  });
+  return x1<x0?null:{x0:x0,y0:y0,x1:x1,y1:y1};
+}
+/* the area to export, in page pixels */
+function exportRect(scope){
+  if(scope==='view')return{x:-V.x/V.z,y:-V.y/V.z,w:W/V.z,h:H/V.z};
+  var b=contentBounds(page());
+  if(!b)return{x:0,y:0,w:W,h:H};
+  var m=24;return{x:b.x0-m,y:b.y0-m,w:Math.max(80,b.x1-b.x0+2*m),h:Math.max(80,b.y1-b.y0+2*m)};
+}
+function renderRegion(x0,y0,w,h,s){
+  var c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*s));c.height=Math.max(1,Math.round(h*s));
+  var g=c.getContext('2d');
+  g.fillStyle='#fcfcfa';g.fillRect(0,0,c.width,c.height);
+  g.setTransform(s,0,0,s,-x0*s,-y0*s);
+  g.fillStyle='#b9c0cf';g.beginPath();
+  var i0=Math.floor((x0-12)/24),i1=Math.ceil((x0+w-12)/24),j0=Math.floor((y0-12)/24),j1=Math.ceil((y0+h-12)/24);
+  for(var j=j0;j<=j1;j++)for(var i=i0;i<=i1;i++){var dx=12+i*24,dy=12+j*24;g.moveTo(dx+1,dy);g.arc(dx,dy,1,0,6.2832)}
+  g.fill();
+  var sc=ctx,smw=mw;ctx=g;mw=.6;page().strokes.forEach(drawStroke);ctx=sc;mw=smw;
+  g.font=NOTE_FONT;g.fillStyle='#1d2230';g.textBaseline='middle';
+  page().texts.forEach(function(t){
+    wrapLines(g,t.t,.8*W).forEach(function(ln,k){g.fillText(ln.replace(/\s+$/,''),t.x*W+4,t.y*W+2+k*22.4+11.2)});
+  });
+  return c;
+}
+function toBlob(c,type,q){return new Promise(function(res,rej){c.toBlob(function(b){b?res(b):rej(new Error('Could not create the image. The page may be too large.'))},type,q)})}
+/* a one-page PDF holding the rendered image */
+function makePdf(jpeg,iw,ih,pw,ph){
+  var enc=new TextEncoder(),parts=[],len=0,offs=[];
+  function add(x){var u=typeof x==='string'?enc.encode(x):x;parts.push(u);len+=u.length}
+  function obj(n,head,stream){
+    offs[n]=len;add(n+' 0 obj\n'+head+'\n');
+    if(stream){add('stream\n');add(stream);add('\nendstream\n')}
+    add('endobj\n');
+  }
+  pw=pw.toFixed(2);ph=ph.toFixed(2);
+  add('%PDF-1.4\n');
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+pw+' '+ph+'] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');
+  obj(4,'<< /Type /XObject /Subtype /Image /Width '+iw+' /Height '+ih+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpeg.length+' >>',jpeg);
+  var cs='q '+pw+' 0 0 '+ph+' 0 0 cm /Im0 Do Q';
+  obj(5,'<< /Length '+cs.length+' >>',cs);
+  var xr=len,x='xref\n0 6\n0000000000 65535 f \n';
+  for(var i=1;i<=5;i++)x+=('0000000000'+offs[i]).slice(-10)+' 00000 n \n';
+  add(x+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xr+'\n%%EOF\n');
+  return new Blob(parts,{type:'application/pdf'});
+}
+function today(){return new Date().toLocaleDateString('en-CA')}
+function buildExport(){
+  var r=exportRect(X.scope),s=Math.max(2,window.devicePixelRatio||1);
+  s=Math.min(s,4096/Math.max(r.w,r.h),Math.sqrt(16e6/(r.w*r.h)));
+  var c=renderRegion(r.x,r.y,r.w,r.h,s);
+  var base='dottie-page-'+(S.cur+1)+'-'+(X.scope==='view'?'view':'page')+'-'+today();
+  var note=s<1.5?' (large area, reduced resolution)':'';
+  var done=function(o){c.width=c.height=0;return o};
+  if(X.fmt==='png')return toBlob(c,'image/png').then(function(b){return done({blob:b,name:base+'.png',mime:'image/png',note:note})});
+  return toBlob(c,'image/jpeg',.95).then(function(b){return b.arrayBuffer()}).then(function(buf){
+    var o={blob:makePdf(new Uint8Array(buf),c.width,c.height,r.w*.75,r.h*.75),name:base+'.pdf',mime:'application/pdf',note:note};
+    return done(o);
+  });
+}
+function saveLocal(blob,name){
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},10000);
+}
+function syncX(){
+  $('#xView').setAttribute('aria-pressed',X.scope==='view');$('#xPage').setAttribute('aria-pressed',X.scope==='page');
+  $('#xPdf').setAttribute('aria-pressed',X.fmt==='pdf');$('#xPng').setAttribute('aria-pressed',X.fmt==='png');
+}
+$('#xView').onclick=function(){X.scope='view';syncX()};
+$('#xPage').onclick=function(){X.scope='page';syncX()};
+$('#xPdf').onclick=function(){X.fmt='pdf';syncX()};
+$('#xPng').onclick=function(){X.fmt='png';syncX()};
+
+/* ---------- Google Drive ---------- */
+var SCOPE='https://www.googleapis.com/auth/drive.file',FOLDER='Dottie',BACKUP='dottie-backup.json';
+var G={tok:'',exp:0,client:null,cid:'',pend:null,loading:false},pendingRestore=null,restoreT=0;
+function lsGet(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}
+function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function gcid(){return(GOOGLE_CLIENT_ID||'').trim()}
+function connected(){return!!G.tok&&Date.now()<G.exp-60000}
+function say(id,msg,bad){var el=$(id);el.textContent=msg||'';el.classList.toggle('bad',!!bad)}
+function fail(id,e){
+  var m=e&&e.message||'';
+  if(!navigator.onLine||/failed to fetch|networkerror|load failed/i.test(m))m="Couldn't reach Google. Check your connection and try again.";
+  say(id,m||'Something went wrong.',true);
+}
+function setBusy(on){
+  busy=on;
+  ['#xLocal','#xShare','#xDrive','#gConn','#gBackup','#gRestore'].forEach(function(id){$(id).disabled=on});
+}
+function run(id,fn){
+  if(busy)return;
+  setBusy(true);say(id,'Working\u2026');
+  var p;try{p=fn()}catch(e){p=Promise.reject(e)}
+  Promise.resolve(p).then(function(msg){say(id,msg)},function(e){fail(id,e)}).then(function(){setBusy(false);syncDrive()});
+}
+function syncDrive(){
+  $('#gConn').hidden=!connected();
+  var l=lsGet('dottie.lastBackup');
+  $('#gLast').textContent=l?'Last backup from this device: '+new Date(l).toLocaleString():'No backup made from this device yet.';
+}
+function loadGis(){
+  if(G.loading||(window.google&&google.accounts&&google.accounts.oauth2))return;
+  G.loading=true;
+  var sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;
+  sc.onload=function(){G.loading=false};sc.onerror=function(){G.loading=false};
+  document.head.appendChild(sc);
+}
+/* call this straight from a tap so the sign-in popup is allowed to open */
+function ensureToken(){
+  return new Promise(function(res,rej){
+    var cid=gcid();
+    if(!cid){rej(new Error('Google Drive isn\'t set up in this copy of Dottie yet.'));return}
+    if(connected()){res(G.tok);return}
+    if(!(window.google&&google.accounts&&google.accounts.oauth2)){loadGis();rej(new Error('Google sign-in is still loading. Check your connection, then tap again.'));return}
+    if(!G.client||G.cid!==cid){
+      G.cid=cid;
+      G.client=google.accounts.oauth2.initTokenClient({
+        client_id:cid,scope:SCOPE,
+        callback:function(r){
+          var p=G.pend;G.pend=null;if(!p)return;
+          if(r.error){p.rej(new Error('Google sign-in failed: '+(r.error_description||r.error)));return}
+          G.tok=r.access_token;G.exp=Date.now()+(+r.expires_in||3600)*1000;p.res(G.tok);
+        },
+        error_callback:function(e){
+          var p=G.pend;G.pend=null;
+          if(p)p.rej(new Error(e&&e.type==='popup_closed'?'Sign-in was cancelled.':'Google sign-in could not open.'));
+        }
+      });
+    }
+    G.pend={res:res,rej:rej};
+    G.client.requestAccessToken();
+  });
+}
+function gfetch(url,opt){
+  opt=opt||{};opt.headers=Object.assign({},opt.headers,{Authorization:'Bearer '+G.tok});
+  return fetch(url,opt).then(function(r){
+    if(r.status===401){G.tok='';throw new Error('Google sign-in expired. Tap again.')}
+    if(!r.ok)return r.text().then(function(t){var m='';try{m=JSON.parse(t).error.message}catch(e){}throw new Error('Google Drive: '+(m||r.status))});
+    return r;
+  });
+}
+function q(s){return encodeURIComponent(s)}
+function driveFolder(create){
+  return gfetch('https://www.googleapis.com/drive/v3/files?fields=files(id)&q='+q("name='"+FOLDER+"' and mimeType='application/vnd.google-apps.folder' and trashed=false")).then(function(r){return r.json()}).then(function(j){
+    if(j.files&&j.files.length)return j.files[0].id;
+    if(!create)return null;
+    return gfetch('https://www.googleapis.com/drive/v3/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:FOLDER,mimeType:'application/vnd.google-apps.folder'})}).then(function(r){return r.json()}).then(function(j){return j.id});
+  });
+}
+function findFile(name,fid){
+  if(!fid)return Promise.resolve(null);
+  return gfetch('https://www.googleapis.com/drive/v3/files?pageSize=1&orderBy=modifiedTime%20desc&fields=files(id,modifiedTime)&q='+q("name='"+name+"' and '"+fid+"' in parents and trashed=false")).then(function(r){return r.json()}).then(function(j){return j.files&&j.files[0]||null});
+}
+function driveUpload(name,mime,blob,fid,existing){
+  var meta={name:name};if(!existing)meta.parents=[fid];
+  var b='dottie'+Date.now();
+  var body=new Blob(['--'+b+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',JSON.stringify(meta),'\r\n--'+b+'\r\nContent-Type: '+mime+'\r\n\r\n',blob,'\r\n--'+b+'--']);
+  var url='https://www.googleapis.com/upload/drive/v3/files'+(existing?'/'+existing:'')+'?uploadType=multipart&fields=id';
+  return gfetch(url,{method:existing?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:body});
+}
+function backupBlob(){
+  var o={app:'dottie',v:1,saved:new Date().toISOString(),cur:S.cur,pages:S.pages};
+  var json=JSON.stringify(o,function(k,v){return typeof v==='number'&&v%1!==0?Math.round(v*1e5)/1e5:v});
+  return new Blob([json],{type:'application/json'});
+}
+function cleanPage(pg){return{id:pg.id||uid(),m:pg.m||Date.now(),strokes:Array.isArray(pg.strokes)?pg.strokes:[],texts:Array.isArray(pg.texts)?pg.texts:[]}}
+function clearRestore(){pendingRestore=null;clearTimeout(restoreT);restoreT=0;$('#gRestore').textContent='Restore from backup'}
+function doRestore(){
+  var d=pendingRestore;clearRestore();
+  /* keep what was on this device in a recovery slot before replacing it */
+  idb().then(function(db){db.transaction('kv','readwrite').objectStore('kv').put({pages:S.pages,cur:S.cur},'prev')}).catch(function(){});
+  S.pages=d.pages;undo=[];V.x=0;V.y=0;
+  go(Math.min(d.cur,S.pages.length-1));saveNow();
+  say('#gStatus','Restored '+S.pages.length+' page'+(S.pages.length===1?'':'s')+' from the backup.');
+}
+$('#gConn').onclick=function(){
+  var t=G.tok;G.tok='';
+  try{google.accounts.oauth2.revoke(t,function(){})}catch(e){}
+  syncDrive();say('#gStatus','Disconnected from Google.');
+};
+$('#gBackup').onclick=function(){
+  clearRestore();
+  run('#gStatus',function(){
+    return ensureToken().then(function(){return driveFolder(true)}).then(function(fid){
+      return findFile(BACKUP,fid).then(function(f){return driveUpload(BACKUP,'application/json',backupBlob(),fid,f&&f.id)});
+    }).then(function(){
+      lsSet('dottie.lastBackup',new Date().toISOString());
+      return 'Backed up '+S.pages.length+' page'+(S.pages.length===1?'':'s')+' to Google Drive.';
+    });
+  });
+};
+$('#gRestore').onclick=function(){
+  if(pendingRestore){doRestore();return}
+  run('#gStatus',function(){
+    return ensureToken().then(function(){return driveFolder(false)}).then(function(fid){return findFile(BACKUP,fid)}).then(function(f){
+      if(!f)throw new Error('No backup found in Google Drive yet.');
+      return gfetch('https://www.googleapis.com/drive/v3/files/'+f.id+'?alt=media').then(function(r){return r.json()}).then(function(o){
+        if(!o||o.app!=='dottie'||!Array.isArray(o.pages)||!o.pages.length)throw new Error("That file isn't a Dottie backup.");
+        pendingRestore={pages:o.pages.map(cleanPage),cur:o.cur||0};
+        restoreT=setTimeout(function(){clearRestore();say('#gStatus','')},10000);
+        $('#gRestore').textContent='Tap again to restore';
+        return 'Backup from '+new Date(f.modifiedTime).toLocaleString()+' has '+pendingRestore.pages.length+' page'+(pendingRestore.pages.length===1?'':'s')+'. Tap Restore again to replace the '+S.pages.length+' on this device.';
+      });
+    });
+  });
+};
+/* export destinations */
+$('#xLocal').onclick=function(){
+  run('#xStatus',function(){return buildExport().then(function(f){saveLocal(f.blob,f.name);return 'Download started: '+f.name+f.note})});
+};
+if(navigator.canShare&&navigator.share){try{if(navigator.canShare({files:[new File(['x'],'x.png',{type:'image/png'})]}))$('#xShare').hidden=false}catch(e){}}
+$('#xShare').onclick=function(){
+  run('#xStatus',function(){
+    return buildExport().then(function(f){
+      return navigator.share({files:[new File([f.blob],f.name,{type:f.mime})],title:f.name}).then(function(){return 'Shared '+f.name+f.note},function(e){if(e&&e.name==='AbortError')return '';throw e});
+    });
+  });
+};
+$('#xDrive').onclick=function(){
+  run('#xStatus',function(){
+    var tp=ensureToken();
+    return Promise.all([tp,buildExport()]).then(function(a){
+      var f=a[1];
+      return driveFolder(true).then(function(fid){return driveUpload(f.name,f.mime,f.blob,fid,null)}).then(function(){return 'Saved to Google Drive, in the Dottie folder: '+f.name+f.note});
+    });
+  });
+};
 var dip=null;
 function showInstall(on){$('#installSec').hidden=!on}
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();dip=e;showInstall(true)});
