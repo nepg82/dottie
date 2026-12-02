@@ -11,10 +11,10 @@
 <meta name="apple-mobile-web-app-title" content="Dottie">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-:root{--bg:#e4e6ea;--bar:#f7f8fa;--fg:#1d2230;--mut:#66708a;--acc:#2447c8;--accbg:#dfe6fb;--line:#c9cdd6;
+:root{--bg:#e4e6ea;--bar:#f7f8fa;--fg:#1d2230;--mut:#66708a;--acc:#2447c8;--accbg:#dfe6fb;--line:#c9cdd6;--paper:#fcfcfa;--grid:#b9c0cf;--paper-ink:#1d2230;--black-ink:#1d2230;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#14161c;--bar:#1e222c;--fg:#eceef4;--mut:#98a0b6;--acc:#8aa8ff;--accbg:#2b3454;--line:#343a4a}}
-:root[data-theme="dark"]{--bg:#14161c;--bar:#1e222c;--fg:#eceef4;--mut:#98a0b6;--acc:#8aa8ff;--accbg:#2b3454;--line:#343a4a}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#14161c;--bar:#1e222c;--fg:#eceef4;--mut:#98a0b6;--acc:#8aa8ff;--accbg:#2b3454;--line:#343a4a;--paper:#242832;--grid:#485164;--paper-ink:#e8e6df;--black-ink:#e8e6df;}}
+:root[data-theme="dark"]{--bg:#14161c;--bar:#1e222c;--fg:#eceef4;--mut:#98a0b6;--acc:#8aa8ff;--accbg:#2b3454;--line:#343a4a;--paper:#242832;--grid:#485164;--paper-ink:#e8e6df;--black-ink:#e8e6df;}
 html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
 body{height:100%;margin:0;background:var(--bg);color:var(--fg);font:15px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
 #app{display:flex;flex-direction:column;height:100%}
@@ -30,13 +30,13 @@ button:disabled{opacity:.35;cursor:default}
 #pg{color:var(--mut);min-width:64px;text-align:center;font-variant-numeric:tabular-nums}
 #nav button{min-width:72px;border-color:var(--line)}
 #stage{flex:1;position:relative;min-height:0;margin:8px}
-#paper{touch-action:none;position:absolute;inset:0;border-radius:4px;overflow:hidden;overflow:clip;background-color:#fcfcfa;
-background-image:radial-gradient(circle,#b9c0cf 1px,transparent 1.3px);background-size:24px 24px;background-position:12px 12px;box-shadow:0 1px 3px rgba(20,30,60,.25)}
+#paper{touch-action:none;position:absolute;inset:0;border-radius:4px;overflow:hidden;overflow:clip;background-color:var(--paper);
+background-image:radial-gradient(circle,var(--grid) 1px,transparent 1.3px);background-size:24px 24px;background-position:12px 12px;box-shadow:0 1px 3px rgba(20,30,60,.25)}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #texts{position:absolute;inset:0;pointer-events:none}
 body[data-mode="text"] #texts{pointer-events:auto}
 body[data-mode="text"] canvas{pointer-events:none}
-.t{position:absolute;min-width:48px;min-height:1.4em;max-width:80%;padding:2px 4px;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1d2230;white-space:pre-wrap;word-break:break-word;outline:none;border-radius:3px;-webkit-user-select:text;user-select:text}
+.t{position:absolute;min-width:48px;min-height:1.4em;max-width:80%;padding:2px 4px;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--paper-ink);white-space:pre-wrap;word-break:break-word;outline:none;border-radius:3px;-webkit-user-select:text;user-select:text}
 body[data-mode="text"] .t{outline:1px dashed #9aa5c4}
 body[data-mode="text"] .t:focus{outline:2px solid var(--acc)}
 .n{position:absolute;width:max-content;max-width:80%}
@@ -136,7 +136,7 @@ body[data-mode="text"] .h{display:flex}
     <section class="card"><h2>Export this page</h2>
       <div class="row"><span class="lbl">Area</span><div class="seg opt" role="group" aria-label="Export area"><button id="xView" aria-pressed="true">Current view</button><button id="xPage" aria-pressed="false">Whole page</button></div></div>
       <div class="row"><span class="lbl">Format</span><div class="seg opt" role="group" aria-label="Export format"><button id="xPdf" aria-pressed="true">PDF</button><button id="xPng" aria-pressed="false">PNG</button></div></div>
-      <div class="actions"><button id="xLocal">Save to device</button><button id="xShare" hidden>Share&hellip;</button><button id="xDrive">Save to Google Drive</button></div>
+      <div class="actions"><button id="xLocal">Save to device</button><button id="xShare" hidden>Share&hellip;</button><button id="xDrive">Save to<br>Google Drive</button></div>
       <p id="xStatus" class="status" role="status"></p>
     </section>
     <section class="card">
@@ -147,6 +147,14 @@ body[data-mode="text"] .h{display:flex}
     </section>
     <details class="card"><summary>Advanced</summary>
       <div class="dbody">
+        <div class="grp">
+		  <div class="sub">Appearance</div>
+		  <div class="seg opt" role="group" aria-label="Appearance">
+		    <button id="themeDevice" aria-pressed="true">Device</button>
+		    <button id="themeLight" aria-pressed="false">Light</button>
+		    <button id="themeDark" aria-pressed="false">Dark</button>
+		  </div>
+		</div>
         <div class="grp"><div class="sub">Drawing input</div>
           <div class="seg opt" role="group" aria-label="Drawing input"><button id="inFinger" aria-pressed="true">Finger and stylus</button><button id="inStylus" aria-pressed="false">Stylus only</button></div>
           <p>Stylus only ignores finger touches on the page, so a resting palm can't leave marks. Menus and buttons still work with a finger. Most phones can't tell a stylus from a finger, so leave this on Finger and stylus unless your device has an active pen.</p>
@@ -166,7 +174,7 @@ var $=function(s){return document.querySelector(s)};
 var COLORS=['#1d2230','#c62828','#1f4fd1','#1b7f4b'];
 var WIDTHS=[0.003,0.0055,0.011];
 var GOOGLE_CLIENT_ID='481787816555-jhjg81gjtkhc66vgon93fetogbvbmcj3.apps.googleusercontent.com';
-var S={pages:[],cur:0,color:0,size:1,mode:'pen',finger:true};
+var S={pages:[],cur:0,color:0,size:1,mode:'pen',finger:true,theme:'device'};
 var base='pen';
 var undo=[],penSeen=false,W=1,H=1,dpr=1,saveT=0;
 var V={z:1,x:0,y:0},ZSTEPS=[0.25,0.5,0.75,1],mw=.6,gest=false,gestEnd=0,vRaf=0;
@@ -179,12 +187,18 @@ function touch(pg){(pg||page()).m=Date.now();save()}
 /* ---------- storage (IndexedDB, offline first) ---------- */
 function idb(){return new Promise(function(res,rej){var r=indexedDB.open('dottie',1);r.onupgradeneeded=function(){r.result.createObjectStore('kv')};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
 function load(){return idb().then(function(db){return new Promise(function(res){var q=db.transaction('kv').objectStore('kv').get('nb');q.onsuccess=function(){res(q.result)};q.onerror=function(){res(null)}})}).catch(function(){return null})}
-function saveNow(){try{idb().then(function(db){db.transaction('kv','readwrite').objectStore('kv').put({pages:S.pages,cur:S.cur,color:S.color,size:S.size,finger:S.finger},'nb')}).catch(function(){})}catch(e){}}
+function saveNow(){try{idb().then(function(db){db.transaction('kv','readwrite').objectStore('kv').put({pages:S.pages,cur:S.cur,color:S.color,size:S.size,finger:S.finger,theme:S.theme},'nb')}).catch(function(){})}catch(e){}}
 function save(){clearTimeout(saveT);saveT=setTimeout(saveNow,400)}
 document.addEventListener('visibilitychange',function(){if(document.hidden){clearTimeout(saveT);saveNow()}});
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
 
 /* ---------- drawing ---------- */
+function inkColor(c){
+  if(c===COLORS[0]){
+    return getComputedStyle(document.documentElement).getPropertyValue('--black-ink').trim()||c;
+  }
+  return c;
+}
 function seg(s,i){
   var p=s.p,b=p[i-1],c=p[i],a=p[i-2]||b;
   var m1=[(a[0]+b[0])/2,(a[1]+b[1])/2],m2=[(b[0]+c[0])/2,(b[1]+c[1])/2];
@@ -192,7 +206,7 @@ function seg(s,i){
   ctx.beginPath();ctx.moveTo(m1[0]*W,m1[1]*W);ctx.quadraticCurveTo(b[0]*W,b[1]*W,m2[0]*W,m2[1]*W);ctx.stroke();
 }
 function drawStroke(s){
-  ctx.strokeStyle=s.c;ctx.fillStyle=s.c;ctx.lineCap='round';ctx.lineJoin='round';
+  var c=inkColor(s.c);ctx.strokeStyle=c;ctx.fillStyle=c;ctx.lineCap='round';ctx.lineJoin='round';
   if(s.p.length===1){ctx.beginPath();ctx.arc(s.p[0][0]*W,s.p[0][1]*W,Math.max(mw+.2,s.w*W*(0.4+0.9*s.p[0][2])/2),0,7);ctx.fill();return}
   for(var i=1;i<s.p.length;i++)seg(s,i);
   var n=s.p.length,l=s.p[n-1],m=s.p[n-2];
@@ -220,7 +234,7 @@ cv.addEventListener('pointerdown',function(e){
   if(S.mode==='erase'){erasing=true;erasedAny=false;eraseAt(e);return}
   pushUndo();
   cur={c:COLORS[S.color],w:WIDTHS[S.size],p:[pt(e)]};page().strokes.push(cur);
-  ctx.strokeStyle=cur.c;ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.strokeStyle=inkColor(cur.c);ctx.lineCap='round';ctx.lineJoin='round';
 });
 cv.addEventListener('pointermove',function(e){
   if(erasing){eraseAt(e);return}
@@ -285,13 +299,30 @@ function setMode(m){
   if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
   S.mode=m;if(m!=='erase')base=m;document.body.dataset.mode=m;updateUI();
 }
+function applyTheme(){
+  if(S.theme==='device')document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme',S.theme);
+  if(S.pages.length)redraw();
+}
+function chooseTheme(theme){
+  S.theme=theme;
+  applyTheme();
+  updateUI();
+  save();
+}
 function updateUI(){
+  $('#themeDevice').setAttribute('aria-pressed',S.theme==='device');
+  $('#themeLight').setAttribute('aria-pressed',S.theme==='light');
+  $('#themeDark').setAttribute('aria-pressed',S.theme==='dark');
   $('#mPen').setAttribute('aria-pressed',S.mode==='pen');
   $('#mText').setAttribute('aria-pressed',S.mode==='text');
   $('#eraser').setAttribute('aria-pressed',S.mode==='erase');
   $('#inFinger').setAttribute('aria-pressed',S.finger);
   $('#inStylus').setAttribute('aria-pressed',!S.finger);
-  $('#dot').style.background=COLORS[S.color];
+  $('#themeDevice').onclick=function(){chooseTheme('device')};
+  $('#themeLight').onclick=function(){chooseTheme('light')};
+  $('#themeDark').onclick=function(){chooseTheme('dark')};
+  $('#dot').style.background=inkColor(COLORS[S.color]);
   $('#wsw').style.height=[2,4,8][S.size]+'px';
   $('#undo').disabled=!undo.length;
   $('#pg').textContent=(S.cur+1)+' / '+S.pages.length;
@@ -770,8 +801,9 @@ $('#install').onclick=function(){if(!dip)return;dip.prompt();dip.userChoice.fina
 window.addEventListener('appinstalled',function(){showInstall(false)});
 try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){})}catch(e){}
 load().then(function(d){
-  if(d&&d.pages&&d.pages.length){S.pages=d.pages;S.cur=Math.min(d.cur||0,d.pages.length-1);S.color=d.color||0;S.size=d.size==null?1:d.size;S.finger=d.finger==null?true:d.finger}
+  if(d&&d.pages&&d.pages.length){S.theme=d.theme||'device';S.pages=d.pages;S.cur=Math.min(d.cur||0,d.pages.length-1);S.color=d.color||0;S.size=d.size==null?1:d.size;S.finger=d.finger==null?true:d.finger}
   else S.pages=[newPage()];
+  applyTheme();
   resize();updateUI();
 });
 })();
