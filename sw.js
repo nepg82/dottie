@@ -1,5 +1,5 @@
 // Bump VERSION whenever index.html changes so installed copies refresh.
-const VERSION = 'dottie-v1';
+const VERSION = 'dottie-v1.0.1';
 const SHELL = ['./', 'index.html', 'manifest.json', 'app-icons/app-icon-192.png', 'app-icons/app-icon-512.png'];
 
 self.addEventListener('install', e => {
