@@ -179,7 +179,7 @@ function touch(pg){(pg||page()).m=Date.now();save()}
 /* ---------- storage (IndexedDB, offline first) ---------- */
 function idb(){return new Promise(function(res,rej){var r=indexedDB.open('dottie',1);r.onupgradeneeded=function(){r.result.createObjectStore('kv')};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
 function load(){return idb().then(function(db){return new Promise(function(res){var q=db.transaction('kv').objectStore('kv').get('nb');q.onsuccess=function(){res(q.result)};q.onerror=function(){res(null)}})}).catch(function(){return null})}
-function saveNow(){try{idb().then(function(db){db.transaction('kv','readwrite').objectStore('kv').put({pages:S.pages,cur:S.cur,color:S.color,size:S.size},'nb')}).catch(function(){})}catch(e){}}
+function saveNow(){try{idb().then(function(db){db.transaction('kv','readwrite').objectStore('kv').put({pages:S.pages,cur:S.cur,color:S.color,size:S.size,finger:S.finger},'nb')}).catch(function(){})}catch(e){}}
 function save(){clearTimeout(saveT);saveT=setTimeout(saveNow,400)}
 document.addEventListener('visibilitychange',function(){if(document.hidden){clearTimeout(saveT);saveNow()}});
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
@@ -307,8 +307,8 @@ $('#mText').onclick=function(){setMode('text')};
 $('#eraser').onclick=function(){setMode(S.mode==='erase'?base:'erase')};
 $('#color').onclick=function(){S.color=(S.color+1)%COLORS.length;if(S.mode!=='pen')setMode('pen');updateUI();save()};
 $('#weight').onclick=function(){S.size=(S.size+1)%WIDTHS.length;if(S.mode!=='pen')setMode('pen');updateUI();save()};
-$('#inFinger').onclick=function(){penSeen=true;S.finger=true;updateUI()};
-$('#inStylus').onclick=function(){penSeen=true;S.finger=false;updateUI()};
+$('#inFinger').onclick=function(){penSeen=true;S.finger=true;updateUI();save()};
+$('#inStylus').onclick=function(){penSeen=true;S.finger=false;updateUI();save()};
 $('#undo').onclick=function(){
   var u=undo.pop();if(!u)return;
   S.cur=u.i;page().strokes=JSON.parse(u.s);touch();redraw();renderTexts();updateUI();
@@ -770,7 +770,7 @@ $('#install').onclick=function(){if(!dip)return;dip.prompt();dip.userChoice.fina
 window.addEventListener('appinstalled',function(){showInstall(false)});
 try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){})}catch(e){}
 load().then(function(d){
-  if(d&&d.pages&&d.pages.length){S.pages=d.pages;S.cur=Math.min(d.cur||0,d.pages.length-1);S.color=d.color||0;S.size=d.size==null?1:d.size}
+  if(d&&d.pages&&d.pages.length){S.pages=d.pages;S.cur=Math.min(d.cur||0,d.pages.length-1);S.color=d.color||0;S.size=d.size==null?1:d.size;S.finger=d.finger==null?true:d.finger}
   else S.pages=[newPage()];
   resize();updateUI();
 });
